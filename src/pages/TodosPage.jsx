@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useReducer } from "react";
+import { useSearchParams } from "react-router";
 import TodoForm from "../features/Todos/TodoForm.jsx";
 import TodoList from "../features/Todos/TodoList/TodoList.jsx";
 import SortBy from "../shared/SortBy.jsx";
 import FilterInput from "../shared/FilterInput.jsx";
+import StatusFilter from "../shared/StatusFilter.jsx";
 import useDebounce from "../utils/useDebounce.js";
 import {
   todoReducer,
@@ -13,7 +15,16 @@ import { useAuth } from "../contexts/AuthContext.jsx";
 
 function TodosPage() {
   const { token } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [state, dispatch] = useReducer(todoReducer, initialTodoState);
+
+  // Status filter and pagination live in the URL
+  const statusFilter = searchParams.get("status") || "all";
+  const pageParam = parseInt(searchParams.get("page") ?? "0", 10);
+  const limitParam = parseInt(searchParams.get("limit") ?? "99", 10);
+  const page = Number.isFinite(pageParam) && pageParam >= 0 ? pageParam : 0;
+  const limit =
+    Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 99;
   const {
     todoList,
     error,
@@ -46,7 +57,8 @@ function TodosPage() {
         const paramsObject = {
           sortBy,
           sortDirection,
-          limit: 100,
+          page: String(page),
+          limit: String(limit),
         };
         if (debouncedFilterTerm) {
           paramsObject.find = debouncedFilterTerm;
@@ -87,7 +99,15 @@ function TodosPage() {
     }
 
     fetchTodos();
-  }, [token, sortBy, sortDirection, debouncedFilterTerm]);
+  }, [token, sortBy, sortDirection, debouncedFilterTerm, page, limit]);
+
+  const handlePageChange = (nextPage) => {
+    const safePage = Math.max(0, nextPage);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("page", String(safePage));
+    nextParams.set("limit", String(limit));
+    setSearchParams(nextParams);
+  };
 
   async function addTodo(todoTitle) {
     const newTodo = { id: Date.now(), title: todoTitle, isCompleted: false };
@@ -239,6 +259,7 @@ function TodosPage() {
           })
         }
       />
+      <StatusFilter />
       <FilterInput
         filterTerm={filterTerm}
         onFilterChange={handleFilterChange}
@@ -249,7 +270,25 @@ function TodosPage() {
         onCompleteTodo={completeTodo}
         onUpdateTodo={updateTodo}
         dataVersion={dataVersion}
+        statusFilter={statusFilter}
       />
+      <div>
+        <button
+          type="button"
+          onClick={() => handlePageChange(page - 1)}
+          disabled={page === 0 || isTodoListLoading}
+        >
+          Previous
+        </button>
+        <span> Page {page + 1} </span>
+        <button
+          type="button"
+          onClick={() => handlePageChange(page + 1)}
+          disabled={todoList.length < limit || isTodoListLoading}
+        >
+          Next
+        </button>
+      </div>
     </>
   );
 }
