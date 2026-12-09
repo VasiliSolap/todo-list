@@ -1,25 +1,41 @@
 import "./App.css";
-import TodoList from "./TodoList.jsx";
-import TodoForm from "./TodoForm.jsx";
-import { useState } from "react";
-
-
-const todos= [
-    { id: 1, title: "Finish the React homework" },
-    { id: 2, title: "Read 20 pages of a book" },
-    { id: 3, title: "Water the plants" },
-    { id: 4, title: "Go to the gym" },
-    { id: 5, title: "Go to the movies" },
-];
+import { Routes, Route } from "react-router";
+import HomePage from "./pages/HomePage.jsx";
+import AboutPage from "./pages/AboutPage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import TodosPage from "./pages/TodosPage.jsx";
+import ProfilePage from "./pages/ProfilePage.jsx";
+import NotFoundPage from "./pages/NotFoundPage.jsx";
+import RequireAuth from "./components/RequireAuth.jsx";
+import Header from "./shared/Header.jsx";
 
 function App() {
-  const [todoList, setTodoList] = useState(todos);
   return (
-    <div>
-      <h1>Checkmate</h1>
-      <TodoForm />
-      <TodoList todoList={todoList} />
-    </div>
+    <>
+      <Header />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/todos"
+          element={
+            <RequireAuth>
+              <TodosPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireAuth>
+              <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   );
 }
 
