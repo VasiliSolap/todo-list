@@ -18,7 +18,7 @@
   margin-bottom: 0;
 }
 
-/* Sort, status and search controls: one column on phones, three on wider screens */
+/* Sort, status and search controls: one column on phones, two on wider screens */
 .toolbar {
   display: grid;
   gap: var(--space-3);
@@ -30,8 +30,13 @@
 
 @media (min-width: 640px) {
   .toolbar {
-    grid-template-columns: 1.4fr 1fr 1.4fr;
+    grid-template-columns: 2fr 1fr;
     align-items: end;
+  }
+
+  /* The search field gets its own full-width row */
+  .toolbar > :last-child {
+    grid-column: 1 / -1;
   }
 }
 
