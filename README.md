@@ -2,6 +2,12 @@
 
 Checkmate is a todo list app built with React during the Code the Dream React course. Users log in, then add, edit, complete and delete their todos. The todos are saved on the Code the Dream Todo List API, so the list is there after every login. The project shows routing, global state with Context and reducers, server-side sorting and search, and a responsive design.
 
+## Live Demo
+
+[View Live Application](https://todo-list-psi-lime-19.vercel.app)
+
+Log in with an account from the Code the Dream Todo List API.
+
 ## Features
 
 - Log in and log off; protected pages for logged-in users only
