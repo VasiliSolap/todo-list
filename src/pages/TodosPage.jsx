@@ -5,13 +5,20 @@ import TodoList from "../features/Todos/TodoList/TodoList.jsx";
 import SortBy from "../shared/SortBy.jsx";
 import FilterInput from "../shared/FilterInput.jsx";
 import StatusFilter from "../shared/StatusFilter.jsx";
+import Alert from "../shared/Alert.jsx";
+import Button from "../shared/Button.jsx";
 import useDebounce from "../utils/useDebounce.js";
+import {
+  getFriendlyErrorMessage,
+  throwIfNotOk,
+} from "../utils/errorMessages.js";
 import {
   todoReducer,
   initialTodoState,
   TODO_ACTIONS,
 } from "../reducers/todoReducer.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import styles from "./TodosPage.module.css";
 
 function TodosPage() {
   const { token } = useAuth();
@@ -23,8 +30,7 @@ function TodosPage() {
   const pageParam = parseInt(searchParams.get("page") ?? "0", 10);
   const limitParam = parseInt(searchParams.get("limit") ?? "99", 10);
   const page = Number.isFinite(pageParam) && pageParam >= 0 ? pageParam : 0;
-  const limit =
-    Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 99;
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? limitParam : 99;
   const {
     todoList,
     error,
@@ -39,12 +45,21 @@ function TodosPage() {
   const debouncedFilterTerm = useDebounce(filterTerm, 300);
 
   const handleFilterChange = (newTerm) => {
-    dispatch({ type: TODO_ACTIONS.SET_FILTER, payload: { filterTerm: newTerm } });
+    dispatch({
+      type: TODO_ACTIONS.SET_FILTER,
+      payload: { filterTerm: newTerm },
+    });
   };
 
   const invalidateCache = useCallback(() => {
     dispatch({ type: TODO_ACTIONS.INVALIDATE_CACHE });
   }, []);
+
+  // Headers shared by every request to the tasks API
+  const jsonHeaders = {
+    "Content-Type": "application/json",
+    "X-CSRF-TOKEN": token,
+  };
 
   useEffect(() => {
     if (!token) {
@@ -70,18 +85,14 @@ function TodosPage() {
           },
           credentials: "include",
         });
-        if (response.status === 401) {
-          throw new Error("unauthorized");
-        }
-        if (!response.ok) {
-          throw new Error("Failed to load todos");
-        }
+        throwIfNotOk(response);
         const data = await response.json();
         dispatch({
           type: TODO_ACTIONS.FETCH_SUCCESS,
           payload: { todos: data.tasks },
         });
       } catch (error) {
+        // Errors while a search or custom sort is active get their own message
         const isFilterError =
           Boolean(debouncedFilterTerm) ||
           sortBy !== initialTodoState.sortBy ||
@@ -90,9 +101,10 @@ function TodosPage() {
           type: TODO_ACTIONS.FETCH_ERROR,
           payload: {
             isFilterError,
-            error: isFilterError
-              ? `Error filtering/sorting todos: ${error.message}`
-              : `Error fetching todos: ${error.message}`,
+            error: getFriendlyErrorMessage(
+              isFilterError ? "filter or sort your todos" : "load your todos",
+              error.status,
+            ),
           },
         });
       }
@@ -116,19 +128,14 @@ function TodosPage() {
     try {
       const response = await fetch("/api/tasks", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-TOKEN": token,
-        },
+        headers: jsonHeaders,
         credentials: "include",
         body: JSON.stringify({
           title: newTodo.title,
           isCompleted: newTodo.isCompleted,
         }),
       });
-      if (!response.ok) {
-        throw new Error("Failed to add todo");
-      }
+      throwIfNotOk(response);
       const savedTodo = await response.json();
       dispatch({
         type: TODO_ACTIONS.ADD_TODO_SUCCESS,
@@ -140,29 +147,29 @@ function TodosPage() {
         type: TODO_ACTIONS.ADD_TODO_ERROR,
         payload: {
           tempId: newTodo.id,
-          error: `Error adding todo: ${error.message}`,
+          error: getFriendlyErrorMessage("add your todo", error.status),
         },
       });
     }
   }
 
+  // Toggles a todo between completed and active
   async function completeTodo(id) {
     const originalTodo = todoList.find((todo) => todo.id === id);
-    dispatch({ type: TODO_ACTIONS.COMPLETE_TODO_START, payload: { id } });
+    const isCompleted = !originalTodo.isCompleted;
+    dispatch({
+      type: TODO_ACTIONS.COMPLETE_TODO_START,
+      payload: { id, isCompleted },
+    });
 
     try {
       const response = await fetch(`/api/tasks/${id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-TOKEN": token,
-        },
+        headers: jsonHeaders,
         credentials: "include",
-        body: JSON.stringify({ isCompleted: true }),
+        body: JSON.stringify({ isCompleted }),
       });
-      if (!response.ok) {
-        throw new Error("Failed to complete todo");
-      }
+      throwIfNotOk(response);
       dispatch({ type: TODO_ACTIONS.COMPLETE_TODO_SUCCESS, payload: { id } });
       invalidateCache();
     } catch (error) {
@@ -170,7 +177,7 @@ function TodosPage() {
         type: TODO_ACTIONS.COMPLETE_TODO_ERROR,
         payload: {
           originalTodo,
-          error: `Error completing todo: ${error.message}`,
+          error: getFriendlyErrorMessage("update your todo", error.status),
         },
       });
     }
@@ -183,19 +190,14 @@ function TodosPage() {
     try {
       const response = await fetch(`/api/tasks/${editedTodo.id}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-TOKEN": token,
-        },
+        headers: jsonHeaders,
         credentials: "include",
         body: JSON.stringify({
           title: editedTodo.title,
           isCompleted: editedTodo.isCompleted,
         }),
       });
-      if (!response.ok) {
-        throw new Error("Failed to update todo");
-      }
+      throwIfNotOk(response);
       dispatch({
         type: TODO_ACTIONS.UPDATE_TODO_SUCCESS,
         payload: { id: editedTodo.id },
@@ -206,90 +208,145 @@ function TodosPage() {
         type: TODO_ACTIONS.UPDATE_TODO_ERROR,
         payload: {
           originalTodo,
-          error: `Error updating todo: ${error.message}`,
+          error: getFriendlyErrorMessage("save your changes", error.status),
+        },
+      });
+    }
+  }
+
+  async function deleteTodo(id) {
+    const index = todoList.findIndex((todo) => todo.id === id);
+    const originalTodo = todoList[index];
+    dispatch({ type: TODO_ACTIONS.DELETE_TODO_START, payload: { id } });
+
+    try {
+      const response = await fetch(`/api/tasks/${id}`, {
+        method: "DELETE",
+        headers: { "X-CSRF-TOKEN": token },
+        credentials: "include",
+      });
+      throwIfNotOk(response);
+      dispatch({ type: TODO_ACTIONS.DELETE_TODO_SUCCESS, payload: { id } });
+      invalidateCache();
+    } catch (error) {
+      dispatch({
+        type: TODO_ACTIONS.DELETE_TODO_ERROR,
+        payload: {
+          originalTodo,
+          index,
+          error: getFriendlyErrorMessage("delete your todo", error.status),
         },
       });
     }
   }
 
   return (
-    <>
+    <main className={styles.page}>
+      <h2>My Todos</h2>
+
       {error && (
-        <div>
-          <p>{error}</p>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: TODO_ACTIONS.CLEAR_ERROR })}
-          >
-            Clear Error
-          </button>
-        </div>
+        <Alert
+          actions={
+            <Button
+              variant="secondary"
+              onClick={() => dispatch({ type: TODO_ACTIONS.CLEAR_ERROR })}
+            >
+              Clear Error
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
       )}
       {filterError && (
-        <div>
-          <p>{filterError}</p>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: TODO_ACTIONS.CLEAR_FILTER_ERROR })}
-          >
-            Clear Filter Error
-          </button>
-          <button
-            type="button"
-            onClick={() => dispatch({ type: TODO_ACTIONS.RESET_FILTERS })}
-          >
-            Reset Filters
-          </button>
-        </div>
+        <Alert
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  dispatch({ type: TODO_ACTIONS.CLEAR_FILTER_ERROR })
+                }
+              >
+                Clear Filter Error
+              </Button>
+              <Button
+                onClick={() => dispatch({ type: TODO_ACTIONS.RESET_FILTERS })}
+              >
+                Reset Filters
+              </Button>
+            </>
+          }
+        >
+          {filterError}
+        </Alert>
       )}
-      {isTodoListLoading && <p>Loading todos...</p>}
-      <SortBy
-        sortBy={sortBy}
-        sortDirection={sortDirection}
-        onSortByChange={(newSortBy) =>
-          dispatch({
-            type: TODO_ACTIONS.SET_SORT,
-            payload: { sortBy: newSortBy, sortDirection },
-          })
-        }
-        onSortDirectionChange={(newSortDirection) =>
-          dispatch({
-            type: TODO_ACTIONS.SET_SORT,
-            payload: { sortBy, sortDirection: newSortDirection },
-          })
-        }
-      />
-      <StatusFilter />
-      <FilterInput
-        filterTerm={filterTerm}
-        onFilterChange={handleFilterChange}
-      />
-      <TodoForm onAddTodo={addTodo} />
-      <TodoList
-        todoList={todoList}
-        onCompleteTodo={completeTodo}
-        onUpdateTodo={updateTodo}
-        dataVersion={dataVersion}
-        statusFilter={statusFilter}
-      />
-      <div>
-        <button
-          type="button"
+
+      <section className={styles.card} aria-labelledby="addTodoHeading">
+        <h3 id="addTodoHeading" className="visually-hidden">
+          Add a todo
+        </h3>
+        <TodoForm onAddTodo={addTodo} />
+      </section>
+
+      <section className={styles.toolbar} aria-label="Sort and filter todos">
+        <SortBy
+          sortBy={sortBy}
+          sortDirection={sortDirection}
+          onSortByChange={(newSortBy) =>
+            dispatch({
+              type: TODO_ACTIONS.SET_SORT,
+              payload: { sortBy: newSortBy, sortDirection },
+            })
+          }
+          onSortDirectionChange={(newSortDirection) =>
+            dispatch({
+              type: TODO_ACTIONS.SET_SORT,
+              payload: { sortBy, sortDirection: newSortDirection },
+            })
+          }
+        />
+        <StatusFilter />
+        <FilterInput
+          filterTerm={filterTerm}
+          onFilterChange={handleFilterChange}
+        />
+      </section>
+
+      {isTodoListLoading ? (
+        <p className={styles.loading} role="status">
+          <span className={styles.spinner} aria-hidden="true" />
+          Loading todos...
+        </p>
+      ) : (
+        <TodoList
+          todoList={todoList}
+          onCompleteTodo={completeTodo}
+          onUpdateTodo={updateTodo}
+          onDeleteTodo={deleteTodo}
+          dataVersion={dataVersion}
+          statusFilter={statusFilter}
+        />
+      )}
+
+      <nav className={styles.pagination} aria-label="Pagination">
+        <Button
+          variant="secondary"
           onClick={() => handlePageChange(page - 1)}
           disabled={page === 0 || isTodoListLoading}
         >
           Previous
-        </button>
-        <span> Page {page + 1} </span>
-        <button
-          type="button"
+        </Button>
+        <span>Page {page + 1}</span>
+        <Button
+          variant="secondary"
           onClick={() => handlePageChange(page + 1)}
           disabled={todoList.length < limit || isTodoListLoading}
         >
           Next
-        </button>
-      </div>
-    </>
+        </Button>
+      </nav>
+    </main>
   );
 }
 

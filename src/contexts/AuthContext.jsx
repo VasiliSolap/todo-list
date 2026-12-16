@@ -33,14 +33,18 @@ export function AuthProvider({ children }) {
         setToken(data.csrfToken);
         return { success: true };
       }
+      // Do not show the server's own error text to the user
       return {
         success: false,
-        error: `Authentication failed: ${data?.message}`,
+        error:
+          res.status === 401 || res.status === 400
+            ? "Login failed. Please check your email and password."
+            : "Something went wrong. Please try again.",
       };
     } catch {
       return {
         success: false,
-        error: "Network error during login",
+        error: "We could not reach the server. Please check your connection.",
       };
     }
   };
@@ -59,11 +63,14 @@ export function AuthProvider({ children }) {
         credentials: "include",
       });
       if (!res.ok) {
-        return { success: false, error: `Logout failed: ${res.status}` };
+        return { success: false, error: "Logout failed. Please try again." };
       }
       return { success: true };
     } catch {
-      return { success: false, error: "Network error during logout" };
+      return {
+        success: false,
+        error: "We could not reach the server. Please try again.",
+      };
     } finally {
       setEmail("");
       setToken("");

@@ -19,6 +19,11 @@ export const TODO_ACTIONS = {
   UPDATE_TODO_SUCCESS: "UPDATE_TODO_SUCCESS",
   UPDATE_TODO_ERROR: "UPDATE_TODO_ERROR",
 
+  // Delete todo operations
+  DELETE_TODO_START: "DELETE_TODO_START",
+  DELETE_TODO_SUCCESS: "DELETE_TODO_SUCCESS",
+  DELETE_TODO_ERROR: "DELETE_TODO_ERROR",
+
   // UI operations
   SET_SORT: "SET_SORT",
   SET_FILTER: "SET_FILTER",
@@ -61,7 +66,9 @@ export function todoReducer(state, action) {
       return {
         ...state,
         isTodoListLoading: false,
-        error: action.payload.isFilterError ? state.error : action.payload.error,
+        error: action.payload.isFilterError
+          ? state.error
+          : action.payload.error,
         filterError: action.payload.isFilterError
           ? action.payload.error
           : state.filterError,
@@ -82,7 +89,7 @@ export function todoReducer(state, action) {
         todoList: state.todoList.map((todo) =>
           todo.id === action.payload.tempId
             ? { ...todo, ...action.payload.savedTodo }
-            : todo
+            : todo,
         ),
       };
 
@@ -91,7 +98,7 @@ export function todoReducer(state, action) {
       return {
         ...state,
         todoList: state.todoList.filter(
-          (todo) => todo.id !== action.payload.tempId
+          (todo) => todo.id !== action.payload.tempId,
         ),
         error: action.payload.error,
       };
@@ -101,7 +108,9 @@ export function todoReducer(state, action) {
         ...state,
         error: "",
         todoList: state.todoList.map((todo) =>
-          todo.id === action.payload.id ? { ...todo, isCompleted: true } : todo
+          todo.id === action.payload.id
+            ? { ...todo, isCompleted: action.payload.isCompleted }
+            : todo,
         ),
       };
 
@@ -115,7 +124,7 @@ export function todoReducer(state, action) {
         todoList: state.todoList.map((todo) =>
           todo.id === action.payload.originalTodo.id
             ? action.payload.originalTodo
-            : todo
+            : todo,
         ),
         error: action.payload.error,
       };
@@ -127,7 +136,7 @@ export function todoReducer(state, action) {
         todoList: state.todoList.map((todo) =>
           todo.id === action.payload.editedTodo.id
             ? { ...action.payload.editedTodo }
-            : todo
+            : todo,
         ),
       };
 
@@ -141,10 +150,34 @@ export function todoReducer(state, action) {
         todoList: state.todoList.map((todo) =>
           todo.id === action.payload.originalTodo.id
             ? action.payload.originalTodo
-            : todo
+            : todo,
         ),
         error: action.payload.error,
       };
+
+    // Optimistic: remove the todo right away
+    case TODO_ACTIONS.DELETE_TODO_START:
+      return {
+        ...state,
+        error: "",
+        todoList: state.todoList.filter(
+          (todo) => todo.id !== action.payload.id,
+        ),
+      };
+
+    case TODO_ACTIONS.DELETE_TODO_SUCCESS:
+      return state;
+
+    // Rollback: put the deleted todo back at its old position
+    case TODO_ACTIONS.DELETE_TODO_ERROR: {
+      const todoList = [...state.todoList];
+      todoList.splice(action.payload.index, 0, action.payload.originalTodo);
+      return {
+        ...state,
+        todoList,
+        error: action.payload.error,
+      };
+    }
 
     case TODO_ACTIONS.SET_SORT:
       return {

@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../contexts/AuthContext.jsx";
+import Alert from "../shared/Alert.jsx";
+import {
+  getFriendlyErrorMessage,
+  throwIfNotOk,
+} from "../utils/errorMessages.js";
+import styles from "./Page.module.css";
 
 function ProfilePage() {
   const { email, token, isAuthenticated } = useAuth();
@@ -27,13 +33,7 @@ function ProfilePage() {
 
         const response = await fetch("/api/tasks", options);
 
-        if (response.status === 401) {
-          throw new Error("Unauthorized");
-        }
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch todos");
-        }
+        throwIfNotOk(response);
 
         const todos = await response.json();
 
@@ -43,7 +43,7 @@ function ProfilePage() {
 
         setTodoStats({ total, completed, active });
       } catch (err) {
-        setError(`Error loading statistics: ${err.message}`);
+        setError(getFriendlyErrorMessage("load your statistics", err.status));
       } finally {
         setLoading(false);
       }
@@ -58,30 +58,58 @@ function ProfilePage() {
       : 0;
 
   return (
-    <main>
+    <main className={styles.card}>
       <h2>Profile</h2>
 
-      <section>
+      <section className={styles.section}>
         <h3>Account</h3>
         <p>Name: {email}</p>
         <p>Status: {isAuthenticated ? "Logged in" : "Logged out"}</p>
       </section>
 
-      <section>
+      <section className={styles.section}>
         <h3>Todo Statistics</h3>
-        {loading && <p>Loading statistics...</p>}
-        {!loading && error && <p>{error}</p>}
+        {loading && (
+          <p className={styles.muted} role="status">
+            Loading statistics...
+          </p>
+        )}
+        {!loading && error && <Alert>{error}</Alert>}
         {!loading && !error && (
           <>
-            <ul>
-              <li>Total todos: {todoStats.total}</li>
-              <li>Completed: {todoStats.completed}</li>
-              <li>Active: {todoStats.active}</li>
+            <ul className={styles.stats}>
+              <li className={styles.stat}>
+                <span className={styles.statValue}>{todoStats.total}</span>
+                <span className={styles.statLabel}>Total todos</span>
+              </li>
+              <li className={styles.stat}>
+                <span className={styles.statValue}>{todoStats.completed}</span>
+                <span className={styles.statLabel}>Completed</span>
+              </li>
+              <li className={styles.stat}>
+                <span className={styles.statValue}>{todoStats.active}</span>
+                <span className={styles.statLabel}>Active</span>
+              </li>
             </ul>
             {todoStats.total > 0 ? (
-              <p>You have completed {completionPercent}% of your todos.</p>
+              <>
+                <p>You have completed {completionPercent}% of your todos.</p>
+                <div
+                  className={styles.progress}
+                  role="progressbar"
+                  aria-valuenow={completionPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Completed todos"
+                >
+                  <div
+                    className={styles.progressBar}
+                    style={{ width: `${completionPercent}%` }}
+                  />
+                </div>
+              </>
             ) : (
-              <p>You have no todos yet.</p>
+              <p className={styles.muted}>You have no todos yet.</p>
             )}
           </>
         )}
