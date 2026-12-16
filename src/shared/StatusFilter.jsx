@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router";
+import styles from "./Controls.module.css";
 
 function StatusFilter() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -24,7 +25,7 @@ function StatusFilter() {
   };
 
   return (
-    <div>
+    <div className={styles.control}>
       <label htmlFor="statusFilter">Show:</label>
       <select
         id="statusFilter"

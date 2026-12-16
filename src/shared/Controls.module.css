@@ -1,0 +1,10 @@
+/* Shared layout for the sort, status and search controls */
+.control {
+  min-width: 0;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
