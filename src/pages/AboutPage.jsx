@@ -1,6 +1,8 @@
+import styles from "./Page.module.css";
+
 function AboutPage() {
   return (
-    <main>
+    <main className={styles.card}>
       <h2>About Checkmate</h2>
       <p>
         Checkmate is a todo list app built during the Code the Dream React
@@ -8,11 +10,11 @@ function AboutPage() {
         your list is there every time you log in.
       </p>
 
-      <section>
+      <section className={styles.section}>
         <h3>Features</h3>
-        <ul>
+        <ul className={styles.list}>
           <li>Log in to see your own todo list</li>
-          <li>Add, edit and complete todos</li>
+          <li>Add, edit, complete and delete todos</li>
           <li>Sort todos by date or title</li>
           <li>Search todos by title</li>
           <li>Filter todos by status: all, active or completed</li>
@@ -20,11 +22,12 @@ function AboutPage() {
         </ul>
       </section>
 
-      <section>
+      <section className={styles.section}>
         <h3>Technologies</h3>
-        <ul>
+        <ul className={styles.list}>
           <li>React (useState, useEffect, useReducer, useContext, useMemo)</li>
           <li>React Router for pages, protected routes and URL filters</li>
+          <li>CSS Modules for styling</li>
           <li>Vite for the dev server and build</li>
           <li>Code the Dream Todo List API</li>
         </ul>
